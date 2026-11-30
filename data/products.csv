@@ -1,0 +1,28 @@
+product_id,category,product_name,list_monthly_rent
+1,Beds,Queen Bed,1440
+2,Beds,King Bed,830
+3,Beds,Single Bed,1080
+4,Beds,Bunk Bed,1020
+5,Beds,Storage Bed,1540
+6,Sofas,3-Seater Sofa,1780
+7,Sofas,L-Shape Sofa,2060
+8,Sofas,2-Seater Sofa,1010
+9,Sofas,Recliner,1450
+10,Sofas,Sofa Cum Bed,940
+11,Wardrobes,2-Door Wardrobe,870
+12,Wardrobes,3-Door Wardrobe,1100
+13,Wardrobes,Sliding Wardrobe,720
+14,Wardrobes,Open Wardrobe,860
+15,Dining,4-Seater Dining Set,1970
+16,Dining,6-Seater Dining Set,1820
+17,Dining,Bar Table,1330
+18,Dining,Dining Bench,1880
+19,Appliances,Fridge 190L,1250
+20,Appliances,Fridge 260L,610
+21,Appliances,Washing Machine,1240
+22,Appliances,Microwave,1160
+23,Appliances,AC 1.5T,870
+24,Study,Study Table,380
+25,Study,Office Chair,780
+26,Study,Bookshelf,470
+27,Study,Gaming Chair,350

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rental KPI Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --muted:#5f6b7a; --line:#e3e7ec; --a:#1f6feb; --b:#e07b00; --c:#2a9d6f; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0f1318; --card:#171d24; --ink:#e8ecf1; --muted:#97a3b3; --line:#27303a; --a:#5aa2ff; --b:#f0a040; --c:#4cc38a; } }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif; }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:22px; margin:0 0 2px } h2 { font-size:15px; margin:0 0 10px }
+  .sub { color:var(--muted); margin-bottom:18px }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px }
+  .tile,.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px }
+  .tile .v { font-size:22px; font-weight:650 } .tile .l { color:var(--muted); font-size:12.5px }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:12px; margin-bottom:12px }
+  .card canvas { max-height:260px }
+  ul { margin:0; padding-left:18px } li { margin:4px 0 }
+  table { border-collapse:collapse; width:100%; font-size:13px } th,td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:right }
+  th:first-child,td:first-child { text-align:left } th { color:var(--muted); font-weight:600 }
+  .note { color:var(--muted); font-size:12.5px; margin-top:6px }
+  .scroll { overflow-x:auto }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rental business KPI dashboard</h1>
+  <div class="sub" id="sub"></div>
+  <div class="tiles" id="tiles"></div>
+
+  <div class="grid">
+    <div class="card" style="grid-column:1/-1"><h2>Key findings</h2><ul id="findings"></ul></div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><h2>MRR and active subscriptions</h2><canvas id="mrr"></canvas></div>
+    <div class="card"><h2>Billed vs collected (by due month)</h2><canvas id="coll"></canvas>
+      <div class="note">Collection rate is shown only for months at least 30 days old, so recent invoices are not unfairly counted as unpaid.</div></div>
+    <div class="card"><h2>Monthly churn (non-renewal) rate</h2><canvas id="churn"></canvas></div>
+    <div class="card"><h2>On-time delivery rate by month</h2><canvas id="deliv"></canvas></div>
+    <div class="card"><h2>Unpaid receivables by days past due</h2><canvas id="ageing"></canvas></div>
+    <div class="card"><h2>MRR by category</h2><canvas id="cat"></canvas></div>
+  </div>
+
+  <div class="card" style="margin-bottom:12px"><h2>City scorecard</h2><div class="scroll"><table id="city"></table></div></div>
+  <div class="card" style="margin-bottom:12px"><h2>Recommended actions</h2><ul id="actions"></ul></div>
+  <div class="card"><h2>Data-quality checks (raw data)</h2><div class="scroll"><table id="dq"></table></div></div>
+  <p class="note">Synthetic data generated for a portfolio exercise. Every figure is produced by SQL views in <code>sql/04_kpis.sql</code> and cross-checked by <code>validate.py</code>.</p>
+</main>
+<script>
+const D = __DATA__;
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const A = css('--a'), B = css('--b'), C = css('--c'), MUTED = css('--muted'), LINE = css('--line');
+Chart.defaults.color = MUTED; Chart.defaults.borderColor = LINE; Chart.defaults.font.size = 12;
+const fmtK = v => v >= 1e6 ? (v/1e6).toFixed(1)+'M' : v >= 1e3 ? Math.round(v/1e3)+'k' : v;
+const pct = v => (v*100).toFixed(1)+'%';
+const $ = id => document.getElementById(id);
+
+$('sub').textContent = 'Data as of ' + D.asof + '. Currency: INR.';
+$('tiles').innerHTML = D.tiles.map(t => `<div class="tile"><div class="v">${t[1]}</div><div class="l">${t[0]}</div></div>`).join('');
+$('findings').innerHTML = D.findings.map(f => `<li>${f}</li>`).join('');
+$('actions').innerHTML = D.actions.map(f => `<li>${f}</li>`).join('');
+
+const months = D.subs.map(r => r.month);
+new Chart($('mrr'), { data: { labels: months, datasets: [
+  { type:'line', label:'MRR (Rs)', data:D.subs.map(r=>r.mrr), borderColor:A, backgroundColor:A, yAxisID:'y', pointRadius:2 },
+  { type:'line', label:'Active subscriptions', data:D.subs.map(r=>r.active_end), borderColor:B, backgroundColor:B, yAxisID:'y2', pointRadius:2, borderDash:[5,4] } ]},
+  options:{ scales:{ y:{ ticks:{callback:fmtK}}, y2:{ position:'right', grid:{drawOnChartArea:false}}}}});
+
+new Chart($('coll'), { data:{ labels:D.coll.map(r=>r.month), datasets:[
+  { type:'bar', label:'Billed', data:D.coll.map(r=>r.billed), backgroundColor:LINE, borderColor:MUTED, borderWidth:1, yAxisID:'y' },
+  { type:'bar', label:'Collected', data:D.coll.map(r=>r.collected), backgroundColor:A, yAxisID:'y' },
+  { type:'line', label:'Collection rate (mature months)', data:D.coll.map(r=>r.mature?r.collection_rate:null), borderColor:C, backgroundColor:C, yAxisID:'y2', pointRadius:2 } ]},
+  options:{ scales:{ y:{ticks:{callback:fmtK}}, y2:{position:'right', min:0.5, max:1, grid:{drawOnChartArea:false}, ticks:{callback:v=>pct(v)}}}}});
+
+new Chart($('churn'), { type:'line', data:{ labels:months, datasets:[{ label:'Churn rate', data:D.subs.map(r=>r.churn_rate), borderColor:B, backgroundColor:B, pointRadius:2 }]},
+  options:{ scales:{ y:{ ticks:{callback:v=>pct(v)}}}}});
+new Chart($('deliv'), { type:'line', data:{ labels:D.deliv.map(r=>r.month), datasets:[{ label:'On-time rate', data:D.deliv.map(r=>r.on_time_rate), borderColor:C, backgroundColor:C, pointRadius:2 }]},
+  options:{ scales:{ y:{ min:0.5, max:1, ticks:{callback:v=>pct(v)}}}}});
+new Chart($('ageing'), { type:'bar', data:{ labels:D.ageing.map(r=>r.bucket+' days'), datasets:[{ label:'Outstanding (Rs)', data:D.ageing.map(r=>r.outstanding), backgroundColor:A }]},
+  options:{ plugins:{legend:{display:false}}, scales:{ y:{ticks:{callback:fmtK}}}}});
+new Chart($('cat'), { type:'bar', data:{ labels:D.cat.map(r=>r.category), datasets:[{ label:'MRR (Rs)', data:D.cat.map(r=>r.mrr), backgroundColor:A }]},
+  options:{ indexAxis:'y', plugins:{legend:{display:false}}, scales:{ x:{ticks:{callback:fmtK}}}}});
+
+$('city').innerHTML = '<tr><th>City</th><th>Orders</th><th>Avg monthly order value</th><th>Cancellation</th><th>Collection rate</th><th>Unpaid (Rs)</th><th>On-time delivery</th></tr>' +
+  D.city.map(r => `<tr><td>${r.city}</td><td>${r.orders.toLocaleString()}</td><td>${r.avg_monthly_order_value.toLocaleString()}</td><td>${pct(r.cancellation_rate)}</td><td>${pct(r.collection_rate)}</td><td>${r.outstanding.toLocaleString()}</td><td>${pct(r.on_time_delivery_rate)}</td></tr>`).join('');
+$('dq').innerHTML = '<tr><th>Check</th><th>Rows flagged</th><th>Of</th><th>Treatment</th></tr>' +
+  D.dq.map(r => `<tr><td>${r.check_name}</td><td>${r.rows_flagged}</td><td>${r.rows_total.toLocaleString()}</td><td style="text-align:left">${r.treatment}</td></tr>`).join('');
+</script>
+</body>
+</html>
